@@ -89,7 +89,25 @@ ui = ADASUI(
     lane_colors=lane_colors
 )
 
-bib_manager = BibManager()
+# bib_manager = BibManager()
+bib_manager = None
+ocr_ready = False
+ocr_lock = threading.Lock()
+
+def init_ocr_background():
+    global bib_manager, ocr_ready
+
+    with ocr_lock:
+        if ocr_ready:
+            return
+
+        print("[OCR] Background initialization...")
+
+        bib_manager = BibManager()
+
+        ocr_ready = True
+
+        print("[OCR] Ready")
 
 def set_open_settings_callback(cb):
     global _on_open_settings_cb
@@ -360,6 +378,9 @@ def run(
                     #     f"debug_bib_{track_id}.jpg",
                     #     bib_crop
                     # )
+
+                    if not ocr_ready:
+                        continue
 
                     bib_result = bib_manager.update(
                         track_id,

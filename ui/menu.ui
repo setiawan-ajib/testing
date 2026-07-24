@@ -122,7 +122,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      </font>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: rgba(217,217,217); background: transparent;</string>
+     <string notr="true">color: rgba(217,217,217, 80); background: transparent;</string>
     </property>
     <property name="text">
      <string>ADAS LEVEL 2</string>
@@ -161,7 +161,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      </font>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: rgba(217,217,217); background: transparent;</string>
+     <string notr="true">color: rgba(217,217,217, 80); background: transparent;</string>
     </property>
     <property name="text">
      <string>MENU</string>

@@ -26,7 +26,7 @@ def load_settings() -> dict | None:
     try:
         with open(SETTINGS_FILE, "r") as f:
             data = json.load(f)
-        print(f"[SETTINGS] Loaded OK ← {SETTINGS_FILE}")
+        # print(f"[SETTINGS] Loaded OK ← {SETTINGS_FILE}")
         return data
     except Exception as e:
         print(f"[SETTINGS] LOAD FAILED: {e}")

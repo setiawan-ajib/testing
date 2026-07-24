@@ -419,7 +419,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if "lane_lka" in data:
             set_lane_lka_values(self, data["lane_lka"])
             shared_config.update(data["lane_lka"])
-            print("[SETTINGS] Lane & LKA auto-loaded dari file.")
+            # print("[SETTINGS] Lane & LKA auto-loaded dari file.")
 
         status = self.statusbar.currentMessage()
         if "default" in status.lower() or "not connected" in status.lower():
@@ -904,6 +904,15 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.statusbar.showMessage(f"Info: {title}")
 
+    def start_background_init(self):
+        threading.Thread(
+            target=last_detect_pc.init_ocr_background,
+            daemon=True,
+            name="ocr-init"
+        ).start()
+
+        self.statusbar.showMessage("Initializing AI engine...")
+
 
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
@@ -911,4 +920,5 @@ if __name__ == "__main__":
     app.installEventFilter(_sound_filter)
     window = MainWindow()
     window.show()
+    QTimer.singleShot(200, window.start_background_init)
     sys.exit(app.exec_())
