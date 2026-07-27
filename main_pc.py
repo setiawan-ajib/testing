@@ -17,8 +17,10 @@ from config.config_wiring import (
 )
 from config import shared_config
 from config.settings_store import save_settings, load_settings
-import last_detect_pc
+# import last_detect_pc
 from utils.click_sound import ClickSoundFilter
+
+last_detect_pc = None  # Placeholder for the actual detection module, to be imported later
 
 def resource_path(relative_path):
     if getattr(sys, 'frozen', False):
@@ -27,6 +29,17 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
 
     return os.path.join(base_path, relative_path)
+
+def get_detection_module():
+    global last_detect_pc
+
+    if last_detect_pc is None:
+        print("[MAIN] Loading detection module...")
+        import last_detect_pc as detector
+        last_detect_pc = detector
+        print("[MAIN] Detection module ready")
+
+    return last_detect_pc
 
 def _lbl(text):
     return (
@@ -391,13 +404,13 @@ class MainWindow(QtWidgets.QMainWindow):
         # self._start_detection_background()
 
         # ── Registrasikan callback tombol Setting di video overlay ──
-        last_detect_pc.set_open_settings_callback(self._on_video_open_settings)
+        # get_detection_module().set_open_settings_callback(self._on_video_open_settings)
 
     def start_button_clicked(self):
-
+        detector = get_detection_module()
         thread_alive = (
-            last_detect_pc._detect_thread is not None and
-            last_detect_pc._detect_thread.is_alive()
+            detector._detect_thread is not None and
+            detector._detect_thread.is_alive()
         )
 
         # Jalankan detection hanya sekali
@@ -457,11 +470,17 @@ class MainWindow(QtWidgets.QMainWindow):
     #  DETECTION
     # ------------------------------------------------------------------ #
     def _start_detection_background(self):
-        last_detect_pc.start_detection()
+        detector = get_detection_module()
+        detector.set_open_settings_callback(self._on_video_open_settings)
+        detector.start_detection()
         self.statusbar.showMessage("ADAS detection running in background...")
 
     def _sync_display_state(self):
-        display_on = last_detect_pc.DISPLAY_ENABLED
+        if last_detect_pc is None:
+            return
+        
+        detector = get_detection_module()
+        display_on = detector.DISPLAY_ENABLED
         if self.btnStart.isChecked() != display_on:
             self.btnStart.setChecked(display_on)
             if not display_on:
@@ -469,8 +488,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.show()
                 self.raise_()
 
-        if last_detect_pc.DETECTION_FINISHED:
-            last_detect_pc.DETECTION_FINISHED = False
+        if detector.DETECTION_FINISHED:
+            detector.DETECTION_FINISHED = False
             self.btnStart.setChecked(False)
             self.show()
             self.raise_()
@@ -479,24 +498,26 @@ class MainWindow(QtWidgets.QMainWindow):
             return
 
         thread_alive = (
-            last_detect_pc._detect_thread is not None and
-            last_detect_pc._detect_thread.is_alive()
+            detector._detect_thread is not None and
+            detector._detect_thread.is_alive()
         )
         if not thread_alive:
             return
         
     def toggle_display(self):
         if self.btnStart.isChecked():
-            last_detect_pc.enable_display()
+            get_detection_module().enable_display()
             self.statusbar.showMessage("ADAS video display ON.")
             self.hide()
         else:
-            last_detect_pc.disable_display()
+            get_detection_module().disable_display()
             self.statusbar.showMessage("ADAS detection running in background...")
             self.show()
 
     def closeEvent(self, event):
-        last_detect_pc.stop_detection()
+        if last_detect_pc is not None:
+            last_detect_pc.stop_detection()
+
         event.accept()
 
     def _on_video_open_settings(self):
@@ -660,16 +681,20 @@ class MainWindow(QtWidgets.QMainWindow):
         self._check_and_show_connection_alert(plc_ok)
 
     def _poll_camera_status(self):
+        if last_detect_pc is None:
+            return
+        
+        detector = get_detection_module()
         thread_alive = (
-            last_detect_pc._detect_thread is not None and
-            last_detect_pc._detect_thread.is_alive()
+            detector._detect_thread is not None and
+            detector._detect_thread.is_alive()
         )
 
         if not thread_alive:
             self.cardCameraAlert.hide()
             return
         
-        camera_ok = thread_alive and last_detect_pc.get_camera_status()
+        camera_ok = thread_alive and detector.get_camera_status()
         
         self._check_and_show_camera_alert(camera_ok)
 
@@ -905,8 +930,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusbar.showMessage(f"Info: {title}")
 
     def start_background_init(self):
+        def init_worker():
+            detector = get_detection_module()
+            detector.init_ocr_background()
+
         threading.Thread(
-            target=last_detect_pc.init_ocr_background,
+            target=init_worker,
             daemon=True,
             name="ocr-init"
         ).start()

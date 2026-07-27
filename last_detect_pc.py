@@ -3,20 +3,20 @@ import os
 import sys
 import threading
 from pathlib import Path
-import torch
+# import torch
 # from ultralytics.utils.plotting import Annotator, colors
-from utils.plots import Annotator, colors
-from models.common import DetectMultiBackend
-from utils.dataloaders import IMG_FORMATS, VID_FORMATS, LoadImages, LoadScreenshots, LoadStreams
-from utils.general import (
-    check_file,
-    check_img_size,
-    check_imshow,
-    check_requirements,
-    non_max_suppression,
-    scale_boxes,
-    strip_optimizer,
-)
+# from utils.plots import Annotator, colors
+# from models.common import DetectMultiBackend
+# from utils.dataloaders import IMG_FORMATS, VID_FORMATS, LoadImages, LoadScreenshots, LoadStreams
+# from utils.general import (
+#     check_file,
+#     check_img_size,
+#     check_imshow,
+#     check_requirements,
+#     non_max_suppression,
+#     scale_boxes,
+#     strip_optimizer,
+# )
 from utils.torch_utils import select_device, smart_inference_mode
 from yolo.tracking_pipeline import TrackingPipeline
 import cv2
@@ -76,18 +76,21 @@ _mouse_x = 0
 _mouse_y = 0
 _mouse_clicked = False
 
-pipeline = TrackingPipeline()
-ui = ADASUI(
-    display_w=DISPLAY_W,
-    display_h=DISPLAY_H,
-    warning_logo=WARNING_LOGO,
-    steer_left_icon=STEER_LEFT_ICON,
-    steer_right_icon=STEER_RIGHT_ICON,
-    setting_icon=SETTING_ICON,
-    back_icon=BACK_ICON,
-    ego_lane_icon=EGO_LANE_ICON,
-    lane_colors=lane_colors
-)
+# pipeline = TrackingPipeline()
+pipeline = None
+# ui = ADASUI(
+#     display_w=DISPLAY_W,
+#     display_h=DISPLAY_H,
+#     warning_logo=WARNING_LOGO,
+#     steer_left_icon=STEER_LEFT_ICON,
+#     steer_right_icon=STEER_RIGHT_ICON,
+#     setting_icon=SETTING_ICON,
+#     back_icon=BACK_ICON,
+#     ego_lane_icon=EGO_LANE_ICON,
+#     lane_colors=lane_colors
+# )
+
+ui = None
 
 # bib_manager = BibManager()
 bib_manager = None
@@ -143,9 +146,39 @@ def disable_display():
     DISPLAY_RUNNING = False
     WINDOW_CLOSED_BY_USER = True
 
+def init_pipeline():
+    global pipeline
+
+    if pipeline is None:
+        print("[PIPELINE] Initializing...")
+        pipeline = TrackingPipeline()
+        print("[PIPELINE] Ready")
+
+def init_ui():
+    global ui
+
+    if ui is None:
+        print("[UI] Initializing...")
+
+        ui = ADASUI(
+            display_w=DISPLAY_W,
+            display_h=DISPLAY_H,
+            warning_logo=WARNING_LOGO,
+            steer_left_icon=STEER_LEFT_ICON,
+            steer_right_icon=STEER_RIGHT_ICON,
+            setting_icon=SETTING_ICON,
+            back_icon=BACK_ICON,
+            ego_lane_icon=EGO_LANE_ICON,
+            lane_colors=lane_colors
+        )
+
+        print("[UI] Ready")
+
 def start_detection():
     global _stop_flag, _detect_thread, DISPLAY_RUNNING
     global DETECTION_FINISHED
+
+    init_pipeline()
 
     with _thread_lock:
         if _detect_thread is not None and _detect_thread.is_alive():
@@ -223,6 +256,20 @@ def run(
     dnn=False,  # use OpenCV DNN for ONNX inference
     vid_stride=1,  # video frame-rate stride
 ):
+    import torch
+    from models.common import DetectMultiBackend
+    from utils.dataloaders import IMG_FORMATS, VID_FORMATS, LoadImages, LoadScreenshots, LoadStreams
+    from utils.general import (
+        check_file,
+        check_img_size,
+        check_imshow,
+        check_requirements,
+        non_max_suppression,
+        scale_boxes,
+        strip_optimizer,
+    )
+    from utils.plots import Annotator, colors
+
     global DISPLAY_ENABLED, DISPLAY_RUNNING, _stop_flag
     global WINDOW_CLOSED_BY_USER
     global lane_frame_id, lane_cache
@@ -363,7 +410,7 @@ def run(
                 conf = obj["confidence"]
 
                 if cls == "bib-number":
-                    pad = 0
+                    pad = 5
                     x1_crop = max(int(x1 - pad),0)
                     y1_crop = max(int(y1 - pad),0)
                     x2_crop = min(int(x2 + pad), im0_raw.shape[1])
@@ -422,6 +469,9 @@ def run(
             fps = 1.0 / (time.time() - frame_start)
 
             im_display = cv2.resize(im0_vis, (DISPLAY_W, DISPLAY_H))
+
+            if ui is None:
+                init_ui()
 
             im_display = ui.draw_overlay_buttons(im_display)
 
