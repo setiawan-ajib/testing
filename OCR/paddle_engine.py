@@ -4,7 +4,6 @@ from paddleocr import PaddleOCR
 from OCR.ocr_config import OCRConfig
 class PaddleEngine:
     def __init__(self):
-        # print("[OCR] Initializing PaddleOCR...")
         self.ocr = PaddleOCR(
             device="cpu",
             lang=OCRConfig.LANGUAGE,
@@ -12,7 +11,6 @@ class PaddleEngine:
             use_doc_orientation_classify=OCRConfig.USE_DOC_ORIENTATION_CLASSIFY,
             use_doc_unwarping=OCRConfig.USE_DOC_UNWARPING
         )
-        # print("[OCR] PaddleOCR ready")
 
     def read(
         self,
@@ -69,9 +67,7 @@ class PaddleEngine:
 
             return best_text, best_conf
 
-        except Exception as e:
+        except Exception:
             import traceback
-            print("================ OCR ERROR ================")
             traceback.print_exc()
-            print("===========================================")
             return None, 0.0

@@ -35,8 +35,3 @@ class OCRConfig:
     MEMORY_EXPIRE_TIME = 5
     OCR_RETRY_FRAME = 15
     MAX_RETRY = 5
-
-    # ===========================
-    # OCR Manager
-    # ===========================
-    # OCR_INTERVAL = 10

@@ -11,12 +11,12 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>TMMIN | ASP-TECH</string>
+   <string>Bib Detector | Athlete Number Recognition</string>
   </property>
   <property name="styleSheet">
    <string notr="true">
 QMainWindow { background-color: #020c1e; }
-QWidget#centralwidget { background-color: transparent; }
+QWidget#centralwidget { background-color: #071321; }
 QLabel#labelBg { background-color: transparent; }
 QPushButton#btnConfiguration {
     background-color: rgba(255,255,255,100); font: 75 11pt &quot;MS Shell Dlg 2&quot;;
@@ -37,11 +37,12 @@ QPushButton#btnLaneLKA:checked {
     background-color: rgba(0,200,120,180); color: white; border: 1px solid rgba(0,255,150,200);
 }
 QPushButton#btnStart {
-    background-color: rgba(255,255,255,100); font: 75 11pt &quot;MS Shell Dlg 2&quot;;
-    color: white; font-size: 20px; border-radius: 10px; padding: 8px 15px; text-align: left;
+    background-color: #13b8a6; font: 75 11pt &quot;MS Shell Dlg 2&quot;;
+    color: #041a22; font-size: 20px; font-weight: bold; border: 1px solid #47e5d0;
+    border-radius: 14px; padding: 8px 15px; text-align: center;
 }
-QPushButton#btnStart:hover { background-color: rgba(255,255,255,180); }
-QPushButton#btnStart:pressed { background-color: rgba(255,255,255,220); }
+QPushButton#btnStart:hover { background-color: #35d4c1; }
+QPushButton#btnStart:pressed { background-color: #0e9488; }
 QPushButton#btnCardConfigHardware, QPushButton#btnCardConfigProgram, QPushButton#btnCardStart {
     background-color: rgba(255,255,255,100); font: 75 11pt &quot;MS Shell Dlg 2&quot;;
     color: white; font-size: 18px; border-radius: 10px; padding: 8px 12px; text-align: left;
@@ -79,11 +80,8 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
     <property name="text">
      <string/>
     </property>
-    <property name="pixmap">
-     <pixmap>../assets/img/bg.png</pixmap>
-    </property>
-    <property name="scaledContents">
-     <bool>true</bool>
+    <property name="visible">
+     <bool>false</bool>
     </property>
     <property name="alignment">
      <set>Qt::AlignCenter</set>
@@ -94,7 +92,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      <rect>
       <x>20</x>
       <y>14</y>
-      <width>200</width>
+      <width>560</width>
       <height>22</height>
      </rect>
     </property>
@@ -102,30 +100,30 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      <string notr="true">color: rgba(150,210,255,220); font-family: &quot;MS Shell Dlg 2&quot;; font-size: 11px; font-weight: bold; letter-spacing: 1px; background: transparent;</string>
     </property>
     <property name="text">
-     <string>TMMIN  |  ASP-TECH</string>
+     <string>VISION SYSTEM  |  ATHLETE IDENTIFICATION</string>
     </property>
    </widget>
    <widget class="QLabel" name="txtAdas">
     <property name="geometry">
      <rect>
-      <x>120</x>
-      <y>60</y>
-      <width>441</width>
-      <height>61</height>
+      <x>56</x>
+      <y>104</y>
+      <width>570</width>
+      <height>76</height>
      </rect>
     </property>
     <property name="font">
      <font>
-      <pointsize>44</pointsize>
+      <pointsize>38</pointsize>
       <weight>75</weight>
       <bold>true</bold>
      </font>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: rgba(217,217,217, 80); background: transparent;</string>
+     <string notr="true">color: #f2f7fb; background: transparent;</string>
     </property>
     <property name="text">
-     <string>ADAS LEVEL 2</string>
+     <string>BIB DETECTOR</string>
     </property>
    </widget>
    <widget class="QLabel" name="labelOverlay">
@@ -138,7 +136,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      </rect>
     </property>
     <property name="styleSheet">
-     <string notr="true">background-color: rgba(217,217,217,80); border-radius: 20px;</string>
+     <string notr="true">background-color: rgba(11,28,44,235); border: 1px solid rgba(71,229,208,75); border-radius: 20px;</string>
     </property>
     <property name="text">
      <string/>
@@ -149,8 +147,8 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      <rect>
       <x>680</x>
       <y>30</y>
-      <width>131</width>
-      <height>31</height>
+      <width>311</width>
+      <height>34</height>
      </rect>
     </property>
     <property name="font">
@@ -161,10 +159,10 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      </font>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: rgba(217,217,217, 80); background: transparent;</string>
+     <string notr="true">color: #dce8f1; background: transparent;</string>
     </property>
     <property name="text">
-     <string>MENU</string>
+     <string>DETECTION CONTROL</string>
     </property>
    </widget>
    <widget class="QPushButton" name="btnConfiguration">
@@ -223,13 +221,13 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
     <property name="geometry">
      <rect>
       <x>680</x>
-      <y>174</y>
+      <y>86</y>
       <width>311</width>
-      <height>44</height>
+      <height>76</height>
      </rect>
     </property>
     <property name="text">
-     <string> START</string>
+     <string>START DETECTION</string>
     </property>
     <property name="icon">
      <iconset>
@@ -408,7 +406,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none;
      </rect>
     </property>
     <property name="styleSheet">
-     <string notr="true">background-color: rgba(217,217,217,80); border-radius: 20px;</string>
+     <string notr="true">background-color: rgba(11,28,44,235); border: 1px solid rgba(71,229,208,75); border-radius: 20px;</string>
     </property>
     <property name="text">
      <string/>

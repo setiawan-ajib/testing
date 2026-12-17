@@ -2,7 +2,6 @@ from OCR.bib_ocr import BibOCR
 from OCR.bib_memory import BibMemory
 from OCR.ocr_worker import OCRWorker
 from OCR.ocr_config import OCRConfig
-import time
 class BibManager:
     def __init__(self):
         self.ocr = BibOCR()
@@ -11,8 +10,6 @@ class BibManager:
             self.ocr,
             self.memory
         )
-        # self.last_process = {}
-        # self.ocr_interval = OCRConfig.OCR_INTERVAL
         self.retry_interval = OCRConfig.OCR_RETRY_FRAME
         self.max_retry = OCRConfig.MAX_RETRY
 
@@ -53,17 +50,6 @@ class BibManager:
         self.worker.submit(track_id, image)
 
         return result
-
-        # current = frame_id
-        # if track_id in self.last_process:
-        #     diff = current - self.last_process[track_id]
-        #     if diff < self.ocr_interval:
-        #         return self.worker.get_result(track_id)
-        
-        # self.last_process[track_id] = current
-        # self.worker.submit(track_id, image)
-
-        # return self.worker.get_result(track_id)
 
     def get(self, track_id):
         return self.memory.get(track_id)

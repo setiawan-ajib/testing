@@ -35,7 +35,6 @@ class ADASUI:
             (0, 255, 255)
         ]
 
-        self._btn_setting_rect = None   # (x1, y1, x2, y2)
         self._btn_back_rect    = None   # (x1, y1, x2, y2)
         self._btn_ego_toggle_rect = None
         self.last_warning_sound = 0
@@ -105,17 +104,10 @@ class ADASUI:
         icon_size = 32
         btn_radius = icon_size // 2 + 10
         margin = 16
-        gap    = 12
 
         back_cx = w - margin - btn_radius
         back_cy = margin + btn_radius
 
-        setting_cx = back_cx - (btn_radius * 2) - gap
-        setting_cy = back_cy
-
-        frame, self._btn_setting_rect = self._draw_icon_button(
-            frame, self.SETTING_ICON, setting_cx, setting_cy, icon_size
-        )
         frame, self._btn_back_rect = self._draw_icon_button(
             frame, self.BACK_ICON, back_cx, back_cy, icon_size
         )
@@ -125,18 +117,6 @@ class ADASUI:
         frame = cv2.addWeighted(overlay, bg_alpha / 255.0, frame, 1 - (bg_alpha / 255.0), 0)
 
         return frame
-
-    # def is_click_ego_toggle(self, x, y):
-    #     if self._btn_ego_toggle_rect is None:
-    #         return False
-    #     x1, y1, x2, y2 = self._btn_ego_toggle_rect
-    #     return x1 <= x <= x2 and y1 <= y <= y2
-
-    def is_click_setting(self, x, y):
-        if self._btn_setting_rect is None:
-            return False
-        x1, y1, x2, y2 = self._btn_setting_rect
-        return x1 <= x <= x2 and y1 <= y <= y2
 
     def is_click_back(self, x, y):
         if self._btn_back_rect is None:

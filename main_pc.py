@@ -17,7 +17,6 @@ from config.config_wiring import (
 )
 from config import shared_config
 from config.settings_store import save_settings, load_settings
-# import last_detect_pc
 from utils.click_sound import ClickSoundFilter
 
 last_detect_pc = None  # Placeholder for the actual detection module, to be imported later
@@ -34,10 +33,8 @@ def get_detection_module():
     global last_detect_pc
 
     if last_detect_pc is None:
-        print("[MAIN] Loading detection module...")
         import last_detect_pc as detector
         last_detect_pc = detector
-        print("[MAIN] Detection module ready")
 
     return last_detect_pc
 
@@ -324,7 +321,16 @@ class MainWindow(QtWidgets.QMainWindow):
         ui_file = resource_path("ui/menu.ui")
         uic.loadUi(ui_file, self)
 
-        self.statusbar.showMessage("System Ready...")
+        self.centralwidget.setStyleSheet(
+            "QWidget#centralwidget { background: qlineargradient("
+            "x1:0, y1:0, x2:1, y2:1, "
+            "stop:0 #06111f, stop:0.55 #0a1c2b, stop:1 #10313a); }"
+        )
+        self.labelBg.hide()
+        self.btnConfiguration.hide()
+        self.btnLaneLKA.hide()
+        self.cardConnectionAlert.hide()
+        self.statusbar.showMessage("Bib Detector siap — tekan Start untuk memulai.")
         self.panelConfiguration.hide()
         self.panelLaneLKA.hide()
         wire_config_panel(self)
@@ -400,12 +406,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._camera_check_timer.timeout.connect(self._poll_camera_status)
         self._camera_check_timer.start()
 
-        # ── Langsung jalankan detection saat aplikasi dibuka ──
-        # self._start_detection_background()
-
-        # ── Registrasikan callback tombol Setting di video overlay ──
-        # get_detection_module().set_open_settings_callback(self._on_video_open_settings)
-
     def start_button_clicked(self):
         detector = get_detection_module()
         thread_alive = (
@@ -417,28 +417,23 @@ class MainWindow(QtWidgets.QMainWindow):
         if not thread_alive:
             self._start_detection_background()
 
-        # Setelah detection hidup,
-        # fungsi lama tetap dipakai
         self.toggle_display()
 
 
     def _auto_load_last_settings(self):
         data = load_settings()
         if not data:
-            print("[SETTINGS] Tidak ada file tersimpan, pakai default.")
             return
 
         # Lane & LKA
         if "lane_lka" in data:
             set_lane_lka_values(self, data["lane_lka"])
             shared_config.update(data["lane_lka"])
-            # print("[SETTINGS] Lane & LKA auto-loaded dari file.")
 
         status = self.statusbar.currentMessage()
         if "default" in status.lower() or "not connected" in status.lower():
             if "config" in data:
                 set_config_values(self, data["config"])
-                print("[SETTINGS] Config Hardware auto-loaded dari file (PLC offline).")
 
     def load_last_config(self):
         data = load_settings()
@@ -447,7 +442,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.statusbar.showMessage(
                 "Last saved Config Hardware loaded. Klik SAVE untuk kirim ke PLC."
             )
-            print("[SETTINGS] Config Hardware manually loaded dari file.")
         else:
             self.statusbar.showMessage(
                 "Belum ada settings tersimpan — atur dulu lalu klik SAVE."
@@ -460,7 +454,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.statusbar.showMessage(
                 "Last saved Lane & LKA loaded. Klik SAVE untuk apply."
             )
-            print("[SETTINGS] Lane & LKA manually loaded dari file.")
         else:
             self.statusbar.showMessage(
                 "Belum ada settings tersimpan — atur dulu lalu klik SAVE."
@@ -471,9 +464,8 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------------ #
     def _start_detection_background(self):
         detector = get_detection_module()
-        detector.set_open_settings_callback(self._on_video_open_settings)
         detector.start_detection()
-        self.statusbar.showMessage("ADAS detection running in background...")
+        self.statusbar.showMessage("Bib number detection running in background...")
 
     def _sync_display_state(self):
         if last_detect_pc is None:
@@ -484,7 +476,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.btnStart.isChecked() != display_on:
             self.btnStart.setChecked(display_on)
             if not display_on:
-                self.statusbar.showMessage("ADAS detection running in background...")
+                self.statusbar.showMessage("Bib number detection running in background...")
                 self.show()
                 self.raise_()
 
@@ -494,7 +486,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.show()
             self.raise_()
             self.activateWindow()
-            self.statusbar.showMessage("Video finished. System Ready.")
+            self.statusbar.showMessage("Video selesai. Bib Detector siap.")
             return
 
         thread_alive = (
@@ -507,11 +499,11 @@ class MainWindow(QtWidgets.QMainWindow):
     def toggle_display(self):
         if self.btnStart.isChecked():
             get_detection_module().enable_display()
-            self.statusbar.showMessage("ADAS video display ON.")
+            self.statusbar.showMessage("Bib number video display ON.")
             self.hide()
         else:
             get_detection_module().disable_display()
-            self.statusbar.showMessage("ADAS detection running in background...")
+            self.statusbar.showMessage("Bib number detection running in background...")
             self.show()
 
     def closeEvent(self, event):
@@ -519,16 +511,6 @@ class MainWindow(QtWidgets.QMainWindow):
             last_detect_pc.stop_detection()
 
         event.accept()
-
-    def _on_video_open_settings(self):
-        QTimer.singleShot(0, self._show_main_and_open_config)
-
-    def _show_main_and_open_config(self):
-        self.show()
-        self.raise_()
-        self.activateWindow()
-        self.open_config_panel()
-        self.statusbar.showMessage("Configuration panel opened from video.")
 
     # ------------------------------------------------------------------ #
     #  PANEL – CONFIGURATION
@@ -581,7 +563,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def save_config(self):
         cfg = get_config_values(self)
-        print("[CONFIG SAVED]", cfg)
 
         plc_data = {
             "Kp":                     cfg["steering_responsiveness"],
@@ -602,9 +583,7 @@ class MainWindow(QtWidgets.QMainWindow):
         existing  = load_settings() or {}
         lane_cfg  = existing.get("lane_lka", get_lane_lka_values(self))
         ok        = save_settings(cfg, lane_cfg)
-        if ok:
-            print("[SETTINGS] Config Hardware saved to file.")
-        else:
+        if not ok:
             print("[SETTINGS] WARNING: Config Hardware gagal disimpan ke file.")
 
         self.close_config_panel()
@@ -620,8 +599,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.statusbar.showMessage("PLC not connected — using default config.")
                 return False
 
-            print("[LOAD FROM PLC] Raw values:", plc_cfg)
-
             FIELD_MAP = {
                 "steering_responsiveness": ("spinSteeringResp",      "{:.2f}"),
                 "steady_state_correction": ("spinSteadyState",       "{:.2f}"),
@@ -635,7 +612,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 widget = getattr(self, widget_name, None)
                 if widget and key in plc_cfg:
                     value = fmt.format(plc_cfg[key])
-                    print(f"[LOAD FROM PLC] {widget_name} ← {value} ({key})")
                     widget.setText(value)
 
             self.statusbar.showMessage("Config loaded from PLC.")
@@ -655,7 +631,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._refresh_alerts()
 
     def _refresh_alerts(self):
-        # plc_ok = self._plc_connected
         camera_ok = self._camera_connected
         
         if hasattr(self, 'cardCameraAlert'):
@@ -671,10 +646,10 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.cardCameraAlert.hide()
         
         if not camera_ok:
-            self.statusbar.showMessage("⚠ Kamera tidak terdeteksi — PLC OK")
+            self.statusbar.showMessage("⚠ Video source belum terdeteksi")
         else:
-            if self.statusbar.currentMessage() != "System Ready... (PLC & Camera OK)":
-                self.statusbar.showMessage("System Ready... (PLC & Camera OK)")
+            if self.statusbar.currentMessage() != "Bib detector siap — video source aktif":
+                self.statusbar.showMessage("Bib detector siap — video source aktif")
 
     def _initial_connection_check(self):
         plc_ok = self._load_config_from_plc()
@@ -754,7 +729,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def save_lane_lka(self):
         cfg = get_lane_lka_values(self)
-        print("[LANE LKA SAVED]", cfg)
 
         if cfg["safety_max_steer_deg"] > cfg["max_steer_abs"]:
             self.statusbar.showMessage(
@@ -764,13 +738,11 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # ── Push ke shared config → detect thread langsung pakai nilai baru ──
         shared_config.update(cfg)
-        print("[SHARED CONFIG UPDATED]", shared_config.get())
 
         existing = load_settings() or {}
         hw_cfg   = existing.get("config", get_config_values(self))
         ok       = save_settings(hw_cfg, cfg)
         if ok:
-            print("[SETTINGS] Lane & LKA saved to file.")
             self.statusbar.showMessage("Lane & LKA settings saved to file & applied.")
         else:
             print("[SETTINGS] WARNING: Lane & LKA gagal disimpan ke file.")
@@ -813,7 +785,7 @@ class MainWindow(QtWidgets.QMainWindow):
             "color: rgba(255,255,255,230); font-family: 'MS Shell Dlg 2';"
             "font-size: 13pt; font-weight: bold; background: transparent;"
         )
-        self._adas_title.setText("Advanced Driver\nAssistance System")
+        self._adas_title.setText("BIB DETECTOR")
 
         self._adas_divider = QLabel(self.centralwidget)
         self._adas_divider.setGeometry(ox + px, oy + py + 60, ow - px * 2, 1)
@@ -828,16 +800,22 @@ class MainWindow(QtWidgets.QMainWindow):
         self._adas_body.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self._adas_body.setWordWrap(True)
         self._adas_body.setText(
-            "Sistem ADAS Level 2 mengintegrasikan Lane\n"
-            "Keeping Assist dan Automatic Emergency\n"
-            "Braking secara bersamaan.\n\n"
-            "Kamera mendeteksi marka jalan & obstacle\n"
-            "secara real-time. Sistem mengambil alih\n"
-            "kendali setir & rem jika diperlukan, namun\n"
-            "pengemudi tetap harus siaga sepenuhnya.\n\n"
-            "Buka Configuration untuk parameter\n"
-            "utama, atau Lane & LKA untuk tuning\n"
-            "deteksi jalur dan lane keeping."
+            "PENGENALAN NOMOR DADA ATLET\n\n"
+            "Deteksi objek, tracking antar-frame, dan OCR\n"
+            "membantu membaca nomor bib dari video.\n\n"
+            "Tekan START DETECTION untuk memulai."
+        )
+
+        self._hero_subtitle = QLabel(self.centralwidget)
+        self._hero_subtitle.setGeometry(62, 188, 545, 58)
+        self._hero_subtitle.setStyleSheet(
+            "color: rgba(215,232,241,210); font-family: 'MS Shell Dlg 2';"
+            "font-size: 11pt; background: transparent;"
+        )
+        self._hero_subtitle.setWordWrap(True)
+        self._hero_subtitle.setText(
+            "ATHLETE NUMBER RECOGNITION\n"
+            "Membaca nomor bib secara otomatis dari video."
         )
 
         self._adas_footer = QLabel(self.centralwidget)
@@ -847,7 +825,17 @@ class MainWindow(QtWidgets.QMainWindow):
             "font-size: 7pt; background: transparent; letter-spacing: 1px;"
         )
         self._adas_footer.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self._adas_footer.setText("TMMIN  ·  ASP-TECH")
+        self._adas_footer.setText("OBJECT DETECTION  ·  TRACKING  ·  OCR")
+
+        self._control_hint = QLabel(self.centralwidget)
+        self._control_hint.setGeometry(680, 174, 311, 54)
+        self._control_hint.setStyleSheet(
+            "color: rgba(212,230,240,190); font-family: 'MS Shell Dlg 2';"
+            "font-size: 9pt; background: transparent;"
+        )
+        self._control_hint.setAlignment(Qt.AlignCenter)
+        self._control_hint.setWordWrap(True)
+        self._control_hint.setText("Mulai deteksi nomor bib dari video yang telah dipilih.")
 
         self._info_badge = QLabel(self.centralwidget)
         self._info_badge.setGeometry(ox + px, oy + py, ow - px * 2, 34)

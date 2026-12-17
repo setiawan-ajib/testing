@@ -1,29 +1,13 @@
-import argparse
 import os
 import sys
 import threading
 from pathlib import Path
-# import torch
-# from ultralytics.utils.plotting import Annotator, colors
-# from utils.plots import Annotator, colors
-# from models.common import DetectMultiBackend
-# from utils.dataloaders import IMG_FORMATS, VID_FORMATS, LoadImages, LoadScreenshots, LoadStreams
-# from utils.general import (
-#     check_file,
-#     check_img_size,
-#     check_imshow,
-#     check_requirements,
-#     non_max_suppression,
-#     scale_boxes,
-#     strip_optimizer,
-# )
 from utils.torch_utils import select_device, smart_inference_mode
 from yolo.tracking_pipeline import TrackingPipeline
 import cv2
 import time
 from argparse import Namespace
 from ui.output_ui import ADASUI
-from config import shared_config
 from OCR.bib_manager import BibManager
 
 FILE = Path(__file__).resolve()
@@ -70,29 +54,14 @@ _stop_flag = False           # sinyal untuk hentikan loop run()
 _detect_thread = None        # referensi thread deteksi
 _thread_lock = threading.Lock()
 
-_on_open_settings_cb = None
-
 _mouse_x = 0
 _mouse_y = 0
 _mouse_clicked = False
 
-# pipeline = TrackingPipeline()
 pipeline = None
-# ui = ADASUI(
-#     display_w=DISPLAY_W,
-#     display_h=DISPLAY_H,
-#     warning_logo=WARNING_LOGO,
-#     steer_left_icon=STEER_LEFT_ICON,
-#     steer_right_icon=STEER_RIGHT_ICON,
-#     setting_icon=SETTING_ICON,
-#     back_icon=BACK_ICON,
-#     ego_lane_icon=EGO_LANE_ICON,
-#     lane_colors=lane_colors
-# )
 
 ui = None
 
-# bib_manager = BibManager()
 bib_manager = None
 ocr_ready = False
 ocr_lock = threading.Lock()
@@ -104,17 +73,9 @@ def init_ocr_background():
         if ocr_ready:
             return
 
-        print("[OCR] Background initialization...")
-
         bib_manager = BibManager()
 
         ocr_ready = True
-
-        print("[OCR] Ready")
-
-def set_open_settings_callback(cb):
-    global _on_open_settings_cb
-    _on_open_settings_cb = cb
 
 def get_camera_status():
     with _camera_status_lock:
@@ -140,7 +101,7 @@ def disable_display():
     global DISPLAY_ENABLED, DISPLAY_RUNNING, WINDOW_CLOSED_BY_USER
     DISPLAY_ENABLED = False
     try:
-        cv2.destroyWindow("ADAS")
+        cv2.destroyWindow("Bib Number Detection")
     except Exception:
         pass
     DISPLAY_RUNNING = False
@@ -150,16 +111,12 @@ def init_pipeline():
     global pipeline
 
     if pipeline is None:
-        print("[PIPELINE] Initializing...")
         pipeline = TrackingPipeline()
-        print("[PIPELINE] Ready")
 
 def init_ui():
     global ui
 
     if ui is None:
-        print("[UI] Initializing...")
-
         ui = ADASUI(
             display_w=DISPLAY_W,
             display_h=DISPLAY_H,
@@ -172,13 +129,12 @@ def init_ui():
             lane_colors=lane_colors
         )
 
-        print("[UI] Ready")
-
 def start_detection():
     global _stop_flag, _detect_thread, DISPLAY_RUNNING
     global DETECTION_FINISHED
 
     init_pipeline()
+    init_ocr_background()
 
     with _thread_lock:
         if _detect_thread is not None and _detect_thread.is_alive():
@@ -196,8 +152,6 @@ def start_detection():
             name="adas-detect"
         )
         _detect_thread.start()
-        print("[DETECT] Thread started.")
-
 def stop_detection():
     global DISPLAY_ENABLED, _stop_flag, DISPLAY_RUNNING
 
@@ -208,9 +162,10 @@ def stop_detection():
         cv2.destroyAllWindows()
     except Exception:
         pass
-        print("[DETECT] Stop requested.")
 
 def _run_safe(opt):
+    global bib_manager, ocr_ready, DETECTION_FINISHED
+
     try:
         run(**vars(opt))
     except Exception as e:
@@ -220,7 +175,15 @@ def _run_safe(opt):
             cv2.destroyAllWindows()
         except Exception:
             pass
-        print("[DETECT] Thread finished.")
+        if bib_manager is not None:
+            try:
+                bib_manager.cleanup()
+            except Exception as e:
+                print(f"[DETECT] OCR cleanup error: {e}")
+        bib_manager = None
+        ocr_ready = False
+        set_camera_status(False)
+        DETECTION_FINISHED = True
 
 def scale_lanes(lanes_points, src_size, dst_size):
     src_w, src_h = src_size
@@ -318,7 +281,7 @@ def run(
     model.warmup(imgsz=(1 if pt or model.triton else bs, 3, *imgsz))
     seen = 0
 
-    for path, im, im0s, vid_cap, s in dataset:
+    for path, im, im0s, vid_cap, _ in dataset:
 
         frame_start = time.time()
 
@@ -337,9 +300,6 @@ def run(
                 set_camera_status(False)
                 print("[CAMERA] Camera stream lost")
 
-        # Baca config
-        live_cfg = shared_config.get()
-
         im = torch.from_numpy(im).to(model.device)
         im = im.half() if model.fp16 else im.float()  # uint8 to fp16/32
         im /= 255  # 0 - 255 to 0.0 - 1.0
@@ -356,14 +316,12 @@ def run(
             seen += 1
             if webcam:  # batch_size >= 1
                 p, im0_raw, frame = path[i], im0s[i].copy(), dataset.count
-                s += f"{i}: "
             else:
                 p, im0_raw, frame = path, im0s.copy(), getattr(dataset, "frame", 0)
 
             im0_vis = im0_raw.copy()
 
             p = Path(p)  # to Path
-            s += "{:g}x{:g} ".format(*im.shape[2:])  # print string
 
             # Sort
             detections = []
@@ -421,11 +379,6 @@ def run(
                         x1_crop:x2_crop
                     ].copy()
 
-                    # cv2.imwrite(
-                    #     f"debug_bib_{track_id}.jpg",
-                    #     bib_crop
-                    # )
-
                     if not ocr_ready:
                         continue
 
@@ -433,17 +386,6 @@ def run(
                         track_id,
                         bib_crop,
                         frame
-                    )
-
-                    print(
-                        f"[BIB RESULT] "
-                        f"ID:{track_id} "
-                        f"OCR:{bib_result['ocr_number']} "
-                        f"CONF:{bib_result['confidence']:.2f} "
-                        f"FINAL:{bib_result['final_number']}"
-                        f"LOCK:{bib_manager.memory.is_locked(track_id)} "
-                        f"PROCESS:{bib_manager.memory.is_processing(track_id)} "
-                        f"RETRY:{bib_manager.memory.get_retry(track_id)}"
                     )
 
                     if bib_result["ocr_number"] is None:
@@ -478,27 +420,23 @@ def run(
             if DISPLAY_ENABLED:
                 # Buat window pertama kali jika belum ada
                 if not DISPLAY_RUNNING:
-                    cv2.namedWindow("ADAS", cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-                    cv2.resizeWindow("ADAS", DISPLAY_W, DISPLAY_H)
-                    cv2.setMouseCallback("ADAS", _mouse_callback)
+                    cv2.namedWindow("Bib Number Detection", cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+                    cv2.resizeWindow("Bib Number Detection", DISPLAY_W, DISPLAY_H)
+                    cv2.setMouseCallback("Bib Number Detection", _mouse_callback)
                     DISPLAY_RUNNING = True
                     WINDOW_CLOSED_BY_USER = False
 
-                cv2.imshow("ADAS", im_display)
+                cv2.imshow("Bib Number Detection", im_display)
 
                 if _mouse_clicked:
                     _mouse_clicked = False
                     if ui.is_click_back(_mouse_x, _mouse_y):
                         disable_display()
-                    elif ui.is_click_setting(_mouse_x, _mouse_y):
-                        disable_display()
-                        if _on_open_settings_cb is not None:
-                            _on_open_settings_cb()
 
                 key = cv2.waitKey(1) & 0xFF
 
                 try:
-                    visible = cv2.getWindowProperty("ADAS", cv2.WND_PROP_VISIBLE)
+                    visible = cv2.getWindowProperty("Bib Number Detection", cv2.WND_PROP_VISIBLE)
                 except cv2.error:
                     visible = -1
 
@@ -508,13 +446,13 @@ def run(
                     DISPLAY_ENABLED = False
                     DISPLAY_RUNNING = False
                     try:
-                        cv2.destroyWindow("ADAS")
+                        cv2.destroyWindow("Bib Number Detection")
                     except Exception:
                         pass
             else:
                 if DISPLAY_RUNNING:
                     try:
-                        cv2.destroyWindow("ADAS")
+                        cv2.destroyWindow("Bib Number Detection")
                     except Exception:
                         pass
                     DISPLAY_RUNNING = False
@@ -523,13 +461,9 @@ def run(
 
     global DETECTION_FINISHED
 
-    bib_manager.cleanup()
-    set_camera_status(False)
-    DETECTION_FINISHED = True
-    
     if DISPLAY_RUNNING:
         try:
-            cv2.destroyWindow("ADAS")
+            cv2.destroyWindow("Bib Number Detection")
         except Exception:
             pass
         DISPLAY_RUNNING = False
@@ -539,54 +473,11 @@ def run(
 
 
 def parse_opt():
-    """
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--weights", nargs="+", type=str, default=ROOT / "yolov5s.pt", help="model path or triton URL")
-    parser.add_argument("--source", type=str, default=ROOT / "data/images", help="file/dir/URL/glob/screen/0(webcam)")
-    parser.add_argument("--data", type=str, default=ROOT / "data/coco128.yaml", help="(optional) dataset.yaml path")
-    parser.add_argument("--imgsz", "--img", "--img-size", nargs="+", type=int, default=[640], help="inference size h,w")
-    parser.add_argument("--conf-thres", type=float, default=0.25, help="confidence threshold")
-    parser.add_argument("--iou-thres", type=float, default=0.45, help="NMS IoU threshold")
-    parser.add_argument("--max-det", type=int, default=1000, help="maximum detections per image")
-    parser.add_argument("--device", default="", help="cuda device, i.e. 0 or 0,1,2,3 or cpu")
-    parser.add_argument("--view-img", action="store_true", help="show results")
-    parser.add_argument("--save-txt", action="store_true", help="save results to *.txt")
-    parser.add_argument(
-        "--save-format",
-        type=int,
-        default=0,
-        help="whether to save boxes coordinates in YOLO format or Pascal-VOC format when save-txt is True, 0 for YOLO and 1 for Pascal-VOC",
-    )
-    parser.add_argument("--save-csv", action="store_true", help="save results in CSV format")
-    parser.add_argument("--save-conf", action="store_true", help="save confidences in --save-txt labels")
-    parser.add_argument("--save-crop", action="store_true", help="save cropped prediction boxes")
-    parser.add_argument("--nosave", action="store_true", help="do not save images/videos")
-    parser.add_argument("--classes", nargs="+", type=int, help="filter by class: --classes 0, or --classes 0 2 3")
-    parser.add_argument("--agnostic-nms", action="store_true", help="class-agnostic NMS")
-    parser.add_argument("--augment", action="store_true", help="augmented inference")
-    parser.add_argument("--visualize", action="store_true", help="visualize features")
-    parser.add_argument("--update", action="store_true", help="update all models")
-    parser.add_argument("--project", default=ROOT / "runs/detect", help="save results to project/name")
-    parser.add_argument("--name", default="exp", help="save results to project/name")
-    parser.add_argument("--exist-ok", action="store_true", help="existing project/name ok, do not increment")
-    parser.add_argument("--line-thickness", default=3, type=int, help="bounding box thickness (pixels)")
-    parser.add_argument("--hide-labels", default=False, action="store_true", help="hide labels")
-    parser.add_argument("--hide-conf", default=False, action="store_true", help="hide confidences")
-    parser.add_argument("--half", action="store_true", help="use FP16 half-precision inference")
-    parser.add_argument("--dnn", action="store_true", help="use OpenCV DNN for ONNX inference")
-    parser.add_argument("--vid-stride", type=int, default=1, help="video frame-rate stride")
-    opt = parser.parse_args()
-    opt.imgsz *= 2 if len(opt.imgsz) == 1 else 1  # expand
-    print_args(vars(opt))
-    """
-    #----versi harcode JETSON
     opt = Namespace(
-        # weights=[ROOT / "best.pt"],
         weights=[
             Path(resource_path("best.pt"))
         ],
         source=str(resource_path("assets/data/videos/bib_test.mp4")),
-        # source="0",
         device="CPU",
         view_img=True,
         nosave=True,
